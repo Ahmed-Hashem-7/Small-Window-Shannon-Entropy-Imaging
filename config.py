@@ -17,3 +17,7 @@ NX = 300
 # Target pulse / beam dimensions (mm)
 PULSE_LEN = 0.89    # Axial pulse length (mm)
 BEAM_W = 1.66       # Lateral beam width / FWHM (mm)
+
+
+LAM_Z = 1e3 * C / (2 * F0)   # 0.154 mm
+DYN_RANGE_DB = 40.0

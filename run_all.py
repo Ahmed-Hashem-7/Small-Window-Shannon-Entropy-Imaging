@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import numpy as np
-
-from config import LAM_Z
+from config import ENV_FWHM
 from experiments import (
     FIGURES_DIR,
     print_e4_summary,
@@ -21,15 +19,13 @@ from experiments import (
 )
 from psf_rf import make_psf, verify_psf
 
-TARGET_FRACTIONAL_BW = 0.80
-AXIAL_FWHM_80BW_MM = float(4.0 * np.log(2.0) * LAM_Z / (np.pi * TARGET_FRACTIONAL_BW))
-
 
 def run_all_experiments(save_figures: bool = True, verbose: bool = True) -> dict[str, object]:
     """Execute PSF verification plus E1-E4, optionally saving 150-dpi PNG figures."""
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
-    psf = make_psf(pulse_len=AXIAL_FWHM_80BW_MM)
+    # Pulse envelope width comes from config.ENV_FWHM (edit it there to tune the simulation).
+    psf = make_psf(env_fwhm=ENV_FWHM)
     psf_check_path = FIGURES_DIR / "psf_check.png"
     if verbose:
         print("=== PSF Verification ===")

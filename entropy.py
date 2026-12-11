@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from config import DX, DZ, PULSE_LEN
+from config import DX, DZ, N_BINS, PULSE_LEN
 
-DEFAULT_BINS = 64
-BIN_OPTIONS = (32, 64, 128)
+DEFAULT_BINS = N_BINS  # histogram bins; the paper does not state it (set in config.py)
+BIN_OPTIONS = (32, N_BINS, 128)  # bin counts compared in E4
 
 
 def _validate_bins(bins: int) -> int:
@@ -143,7 +143,7 @@ def entropy_map(
     sl : float
         Square window side length in units of transducer pulse length (SL = 1..4).
     bins : int, optional
-        Number of histogram bins used when ``edges`` is None (default 64; 32/128 for E4).
+        Number of histogram bins used when ``edges`` is None (default config.N_BINS; 32/128 for E4).
     edges : np.ndarray or None, optional
         Fixed monotonic bin edges (length ``B + 1``). Out-of-range RF values are
         clipped into the end bins. If None, window-specific bin ranges are used.

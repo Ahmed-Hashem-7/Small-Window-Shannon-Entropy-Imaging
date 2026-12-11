@@ -356,6 +356,18 @@ def _fit_exponential(
     return x_dense, y_dense, r
 
 
+def _map_extent(zc: np.ndarray, xc: np.ndarray) -> list[float]:
+    """imshow extent [left, right, bottom, top] (mm) that places each entropy pixel at its window centre."""
+    step_x = float(xc[1] - xc[0]) if xc.size > 1 else 0.0
+    step_z = float(zc[1] - zc[0]) if zc.size > 1 else 0.0
+    return [
+        float(xc[0]) - 0.5 * step_x,
+        float(xc[-1]) + 0.5 * step_x,
+        float(zc[-1]) + 0.5 * step_z,
+        float(zc[0]) - 0.5 * step_z,
+    ]
+
+
 def _plot_sweep_maps(
     bmodes: dict[float, np.ndarray],
     maps: dict[tuple[int, float], tuple[np.ndarray, np.ndarray, np.ndarray]],
@@ -375,11 +387,11 @@ def _plot_sweep_maps(
     for j, (val, label) in enumerate(zip(param_values, col_labels)):
         ax_b = axes[0, j]
         b_im = ax_b.imshow(
-            bmodes[val],
+            bmodes[val] + DYN_RANGE_DB,
             extent=[0.0, SIZE, SIZE, 0.0],
             cmap="gray",
-            vmin=-DYN_RANGE_DB,
-            vmax=0.0,
+            vmin=0.0,
+            vmax=DYN_RANGE_DB,
             aspect="equal",
         )
         ax_b.set_title(label, fontsize=10, fontweight="bold")
@@ -391,7 +403,7 @@ def _plot_sweep_maps(
             h_map, zc, xc = maps[(sl, val)]
             h_im = ax.imshow(
                 h_map,
-                extent=[0.0, SIZE, SIZE, 0.0],
+                extent=_map_extent(zc, xc),
                 cmap="jet",
                 vmin=vmin,
                 vmax=vmax,
@@ -496,7 +508,7 @@ def _plot_e3_maps(
     fig, axes = plt.subplots(1, 5, figsize=(15.5, 3.6), dpi=FIG_DPI, sharex=True, sharey=True)
     circle_kw = dict(fill=False, edgecolor="white", ls="--", lw=1.0)
 
-    b_im = axes[0].imshow(bmode_img, extent=[0.0, SIZE, SIZE, 0.0], cmap="gray", vmin=-DYN_RANGE_DB, vmax=0.0, aspect="equal")
+    b_im = axes[0].imshow(bmode_img + DYN_RANGE_DB, extent=[0.0, SIZE, SIZE, 0.0], cmap="gray", vmin=0.0, vmax=DYN_RANGE_DB, aspect="equal")
     axes[0].add_patch(plt.Circle((TYPE3_CENTER_MM[1], TYPE3_CENTER_MM[0]), TYPE3_RADIUS_MM, **circle_kw))
     axes[0].set_title(f"B-mode ({int(DYN_RANGE_DB)} dB)")
     axes[0].set_xlabel("Lateral (mm)")
@@ -508,7 +520,7 @@ def _plot_e3_maps(
         ax = axes[idx]
         h_im = ax.imshow(
             h_map,
-            extent=[0.0, SIZE, SIZE, 0.0],
+            extent=_map_extent(zc, xc),
             cmap="jet",
             vmin=vmin,
             vmax=vmax,
@@ -614,7 +626,7 @@ def _plot_e4_maps(
             ax = axes[row, col]
             im = ax.imshow(
                 h_map,
-                extent=[0.0, SIZE, SIZE, 0.0],
+                extent=_map_extent(zc, xc),
                 cmap="jet",
                 vmin=vmin,
                 vmax=vmax,
@@ -661,7 +673,7 @@ def _plot_e4_trends(
     """Plot E1, E2, and E3 sensitivity across 32, 64, 128 bins for window-specific & fixed modes."""
     fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.8), dpi=FIG_DPI)
     styles = {"window_specific": "-", "fixed_max": "--"}
-    colors = {32: "tab:blue", 64: "tab:orange", 128: "tab:green"}
+    colors = {b: f"C{i}" for i, b in enumerate(BIN_OPTIONS)}
 
     for mode in ("window_specific", "fixed_max"):
         ls = styles[mode]
@@ -696,7 +708,7 @@ def _plot_e4_trends(
     axes[0].set_xlabel("Scatterer density (mm$^{-2}$)")
     axes[0].set_ylabel("5×5 mm ROI entropy (bits)")
     axes[0].set_xticks(TYPE1_DENSITIES)
-    axes[0].set_ylim(2.1, 6.85)
+    axes[0].set_ylim(1.5, 7.0)
     axes[0].legend(fontsize=7.0, ncol=2, loc="lower center")
     axes[0].grid(alpha=0.3)
 
@@ -704,7 +716,7 @@ def _plot_e4_trends(
     axes[1].set_xlabel("Strong-scatterer RSC")
     axes[1].set_ylabel("5×5 mm ROI entropy (bits)")
     axes[1].set_xticks(TYPE2_RSC_WEIGHTS)
-    axes[1].set_ylim(2.1, 6.85)
+    axes[1].set_ylim(1.5, 7.0)
     axes[1].legend(fontsize=7.0, ncol=2, loc="lower center")
     axes[1].grid(alpha=0.3)
 
@@ -726,7 +738,7 @@ def _plot_e4_trends(
     axes[2].legend(fontsize=7.8)
     axes[2].grid(alpha=0.3)
 
-    fig.suptitle("E4: Histogram Bin Count (32, 64, 128) and Binning Mode Sensitivity", fontweight="bold")
+    fig.suptitle(f"E4: Histogram Bin Count {tuple(BIN_OPTIONS)} and Binning Mode Sensitivity", fontweight="bold")
     fig.tight_layout()
     out_path = FIGURES_DIR / "e4_bin_sensitivity_trends.png"
     fig.savefig(out_path, dpi=FIG_DPI)
@@ -914,3 +926,38 @@ def save_all_figures(
         _plot_e4_maps(rf_e3[0]),
         _plot_e4_trends(e4_results),
     ]
+
+
+def main() -> None:
+    """Run E1-E4 end to end: print the summaries and save every figure to ./figures."""
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+
+    psf = make_psf()
+    verify_psf(psf, out=str(FIGURES_DIR / "psf_check.png"))
+
+    print("\nSimulating RF banks (Type-I, Type-II, Type-III) ...")
+    rf_e1, rf_e2, rf_e3 = simulate_rf_banks(psf)
+
+    print("Running E1, E2, E3 ...")
+    e1_stats, e1_maps = run_e1(psf, rf_e1=rf_e1)
+    e2_stats, e2_maps = run_e2(psf, rf_e2=rf_e2)
+    e3_stats, e3_maps = run_e3(psf, rf_e3=rf_e3)
+    print_sweep_summary("E1: Type-I ROI entropy (mean +/- SD, 5 seeds)", e1_stats, "/mm2")
+    print_sweep_summary("E2: Type-II ROI entropy (mean +/- SD, 5 seeds)", e2_stats, "")
+    print_inclusion_summary("E3: Type-III inclusion boundary", e3_stats)
+
+    print("\nRunning E4 (bin-count and binning-mode sensitivity) ...")
+    e4_results = run_e4(psf, rf_e1, rf_e2, rf_e3, baseline=(e1_stats, e2_stats, e3_stats))
+    print_e4_summary(e4_results)
+
+    print("\nSaving figures ...")
+    paths = save_all_figures(
+        rf_e1, rf_e2, rf_e3,
+        e1_stats, e1_maps, e2_stats, e2_maps, e3_stats, e3_maps, e4_results,
+    )
+    for p in paths:
+        print("  saved", p)
+
+
+if __name__ == "__main__":
+    main()

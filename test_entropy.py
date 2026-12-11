@@ -4,8 +4,8 @@ import unittest
 
 import numpy as np
 
-from config import DX, DZ, NX, NZ, PULSE_LEN, SIZE
-from entropy import BIN_OPTIONS, entropy_map, make_bin_edges, shannon_entropy
+from config import BEAM_W, DX, DZ, ENV_FWHM, N_BINS, NX, NZ, PULSE_LEN, SIZE
+from entropy import BIN_OPTIONS, DEFAULT_BINS, entropy_map, make_bin_edges, shannon_entropy
 
 
 class TestEntropyEngine(unittest.TestCase):
@@ -31,7 +31,7 @@ class TestEntropyEngine(unittest.TestCase):
             h_exact = shannon_entropy(exact_uniform, bins=bins, edges=edges)
             self.assertAlmostEqual(h_exact, np.log2(bins), places=12)
 
-            # Random uniform samples with bins=64 should be close to log2(64) = 6.0.
+            # Random uniform samples should be close to log2(bins).
             rng = np.random.default_rng(42)
             rand_uniform = rng.uniform(-1.0, 1.0, size=200_000)
             h_rand = shannon_entropy(rand_uniform, bins=bins)
@@ -49,6 +49,10 @@ class TestEntropyEngine(unittest.TestCase):
         self.assertGreater(h_sl1.mean(), 5.85)
         self.assertLessEqual(h_sl1.mean(), 6.0)
         self.assertAlmostEqual(h_sl4.mean(), 6.0, delta=0.02)
+
+    def test_default_bins_follow_config(self):
+        self.assertEqual(DEFAULT_BINS, N_BINS)
+        self.assertIn(N_BINS, BIN_OPTIONS)
 
     def test_binary_distribution_known_entropy(self):
         arr = np.array([0.0, 1.0] * 500)
@@ -150,6 +154,21 @@ class TestEntropyEngine(unittest.TestCase):
             entropy_map(np.zeros((10, 10)), sl=1)
         with self.assertRaises(ValueError):
             make_bin_edges(rf)
+
+
+class TestPSF(unittest.TestCase):
+    def test_psf_matches_config(self):
+        from scipy.signal import hilbert
+
+        from psf_rf import _fwhm, make_psf
+
+        h = make_psf()
+        cz, cx = h.shape[0] // 2, h.shape[1] // 2
+        self.assertAlmostEqual(float(h[cz, cx]), 1.0, places=12)
+        env_fwhm = _fwhm(np.abs(hilbert(h[:, cx])), DZ)
+        self.assertAlmostEqual(env_fwhm, ENV_FWHM, delta=0.1 * ENV_FWHM)
+        lat_fwhm = _fwhm(np.abs(h[cz, :]), DX)
+        self.assertAlmostEqual(lat_fwhm, BEAM_W, delta=0.1 * BEAM_W)
 
 
 if __name__ == "__main__":

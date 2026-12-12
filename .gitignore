@@ -45,3 +45,11 @@ figures/*.jpg
 figures/*.jpeg
 figures/*.pdf
 !figures/.gitkeep
+figures/**/*.png
+
+# Local run logs
+*_log.txt
+
+# Local explanation document (not part of the repo)
+Explanation_Ultrasound_Simulation.pdf
+explanation_src/

@@ -77,13 +77,14 @@ def shannon_entropy(
     return float(_entropy_from_counts(counts))
 
 
-def _window_geometry(sl: float, nz: int, nx: int) -> tuple[int, int, int, int]:
-    """Return (win_z, win_x, hop_z, hop_x) in samples for side length SL * PULSE_LEN."""
+def _window_geometry(sl: float, nz: int, nx: int, pulse_len: float = PULSE_LEN, dz: float = DZ,
+                     dx: float = DX) -> tuple[int, int, int, int]:
+    """Return (win_z, win_x, hop_z, hop_x) in samples for side length SL * pulse_len (all in mm)."""
     if sl <= 0:
         raise ValueError(f"sl must be positive, got {sl!r}")
-    side_mm = float(sl) * PULSE_LEN
-    win_z = max(1, int(round(side_mm / DZ)))
-    win_x = max(1, int(round(side_mm / DX)))
+    side_mm = float(sl) * pulse_len
+    win_z = max(1, int(round(side_mm / dz)))
+    win_x = max(1, int(round(side_mm / dx)))
     if win_z > nz or win_x > nx:
         raise ValueError(
             f"Window ({win_z}, {win_x}) exceeds RF dimensions ({nz}, {nx})"
@@ -133,8 +134,14 @@ def entropy_map(
     sl: float,
     bins: int = DEFAULT_BINS,
     edges: np.ndarray | None = None,
+    pulse_len: float = PULSE_LEN,
+    dz: float = DZ,
+    dx: float = DX,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Compute sliding-window Shannon entropy map (H, zc, xc) from 2D RF data.
+
+    pulse_len, dz, dx (mm) default to the convolution-model grid in config.py; the array
+    simulator (usim.py) passes its own pulse length (3 wavelengths) and sample spacings.
 
     Parameters
     ----------
@@ -162,12 +169,12 @@ def entropy_map(
         raise ValueError(f"rf must be a 2D array, got shape {rf_arr.shape}")
 
     nz, nx = rf_arr.shape
-    win_z, win_x, hop_z, hop_x = _window_geometry(sl, nz, nx)
+    win_z, win_x, hop_z, hop_x = _window_geometry(sl, nz, nx, pulse_len, dz, dx)
 
     z0 = np.arange(0, nz - win_z + 1, hop_z)
     x0 = np.arange(0, nx - win_x + 1, hop_x)
-    zc = (z0 + 0.5 * (win_z - 1)) * DZ
-    xc = (x0 + 0.5 * (win_x - 1)) * DX
+    zc = (z0 + 0.5 * (win_z - 1)) * dz
+    xc = (x0 + 0.5 * (win_x - 1)) * dx
 
     if edges is not None:
         edges_arr = _validate_edges(edges)

@@ -1,0 +1,4 @@
+numpy
+scipy
+matplotlib
+pymust  # only for the beam validation figure
